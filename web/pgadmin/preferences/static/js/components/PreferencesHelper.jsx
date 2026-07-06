@@ -242,6 +242,16 @@ export function prepareSubnodeData(node, subNode, nodeData, preferencesStore) {
       }
       element.type = type;
       fieldValues[element.id] = element.value;
+    } else if (subNode.label === gettext('Alerting') && node.label === gettext('Query Tool')) {
+      if (element.name === 'alert_email_address') {
+        const sendEmailControl = subNode.preferences.find((_el) => _el.name === 'alert_send_email');
+        if (sendEmailControl) {
+          element.deps = [sendEmailControl.id];
+          element.disabled = (state) => state[sendEmailControl.id] !== true;
+        }
+      }
+      element.type = type;
+      fieldValues[element.id] = element.value;
     } else if (subNode.label === gettext('User Interface') && node.label === gettext('Miscellaneous')) {
       if (element.name === 'open_in_res_workspace') {
         const layoutControl = subNode.preferences.find((_el) => _el.name === 'layout');

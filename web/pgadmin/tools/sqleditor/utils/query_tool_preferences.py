@@ -371,6 +371,50 @@ def register_query_tool_preferences(self):
                          'execution.')
     )
 
+    self.alert_after_seconds = self.preference.register(
+        'alerting', 'alert_after_seconds',
+        gettext("Alert after seconds"), 'integer', 30,
+        min_val=0, category_label=gettext('Alerting'),
+        help_str=gettext('Only send query completion alerts when execution '
+                         'takes longer than this number of seconds. Set to 0 '
+                         'to alert for every completed query.')
+    )
+
+    self.alert_flash_window = self.preference.register(
+        'alerting', 'alert_flash_window',
+        gettext("Flash Window"), 'boolean', True,
+        category_label=gettext('Alerting'),
+        help_str=gettext('If set to True, the Query Tool will flash the '
+                         'application window when query execution finishes '
+                         'and the window is not focused.')
+    )
+
+    self.alert_play_sound = self.preference.register(
+        'alerting', 'alert_play_sound',
+        gettext("Play Alert Sound"), 'boolean', True,
+        category_label=gettext('Alerting'),
+        help_str=gettext('If set to True, the Query Tool will play the '
+                         'default Windows alert sound when query execution '
+                         'finishes.')
+    )
+
+    self.alert_send_email = self.preference.register(
+        'alerting', 'alert_send_email',
+        gettext("Send Email"), 'boolean', False,
+        category_label=gettext('Alerting'),
+        help_str=gettext('If set to True, the Query Tool will send an email '
+                         'when query execution finishes.')
+    )
+
+    self.alert_email_address = self.preference.register(
+        'alerting', 'alert_email_address',
+        gettext("Email Address"), 'text', '',
+        category_label=gettext('Alerting'),
+        help_str=gettext('Email address to notify when query execution '
+                         'finishes.'),
+        allow_blanks=True
+    )
+
     self.preference.register(
         'keyboard_shortcuts',
         'execute_script',

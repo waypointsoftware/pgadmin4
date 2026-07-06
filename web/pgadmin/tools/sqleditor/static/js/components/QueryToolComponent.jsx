@@ -128,6 +128,7 @@ export default function QueryToolComponent({params, pgWindow, pgAdmin, selectedN
     },
     is_new_tab: window.location == window.parent?.location,
     is_visible: true,
+    alerting_enabled: true,
     current_file: null,
     obtaining_conn: true,
     connected: false,
@@ -938,6 +939,10 @@ export default function QueryToolComponent({params, pgWindow, pgAdmin, selectedN
     eol: qtState.eol,
     connection_list: qtState.connection_list,
     current_file: qtState.current_file,
+    alerting_enabled: qtState.alerting_enabled,
+    setAlertingEnabled: (enabled) => setQtStatePartial({
+      alerting_enabled: enabled,
+    }),
     toggleQueryTool: () => setQtStatePartial((prev)=>{
       return {
         ...prev,
@@ -971,7 +976,7 @@ export default function QueryToolComponent({params, pgWindow, pgAdmin, selectedN
     updateServerCursor: (state) => {
       setQtStatePartial(state);
     },
-  }), [qtState.params, qtState.preferences, containerRef.current, qtState.editor_disabled, qtState.eol,  qtState.current_file, qtState.server_cursor, docker.current]);
+  }), [qtState.params, qtState.preferences, containerRef.current, qtState.editor_disabled, qtState.eol, qtState.current_file, qtState.server_cursor, qtState.alerting_enabled, docker.current]);
 
 
   const queryToolConnContextValue = React.useMemo(()=>({

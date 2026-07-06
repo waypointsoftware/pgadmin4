@@ -11,6 +11,7 @@ import axios from 'axios';
 import Store from 'electron-store';
 import fs from 'fs';
 import path from 'path';
+import tls from 'tls';
 import * as misc from './misc.js';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
@@ -42,6 +43,98 @@ let appStartTime = (new Date()).getTime();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let baseUrl = `http://127.0.0.1:${serverPort}`;
+
+const QUERY_ALERT_SMTP = {
+  from: 'administrator@waypointsoftware.io',
+  port: 465,
+  secure: true,
+  user: 'administrator@waypointsoftware.io',
+  pass: 'fgju ttnl cwse donq',
+  host: 'smtp.gmail.com',
+};
+
+function smtpRead(socket, expectedCode) {
+  return new Promise((resolve, reject) => {
+    let response = '';
+    const onData = (data) => {
+      response += data.toString();
+      const lines = response.split(/\r?\n/).filter(Boolean);
+      const lastLine = lines[lines.length - 1] || '';
+      if (/^\d{3} /.test(lastLine)) {
+        socket.off('data', onData);
+        if (!expectedCode || lastLine.startsWith(expectedCode)) {
+          resolve(response);
+        } else {
+          reject(new Error(`SMTP command failed: ${lastLine}`));
+        }
+      }
+    };
+    socket.on('data', onData);
+  });
+}
+
+async function smtpCommand(socket, command, expectedCode) {
+  socket.write(`${command}\r\n`);
+  return smtpRead(socket, expectedCode);
+}
+
+function dotStuffSmtpData(value) {
+  return String(value || '').replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+}
+
+async function sendQueryAlertEmail(emailAddress, message, queryRunTime, query) {
+  if (!emailAddress) {
+    return;
+  }
+
+  const socket = tls.connect({
+    host: QUERY_ALERT_SMTP.host,
+    port: QUERY_ALERT_SMTP.port,
+    servername: QUERY_ALERT_SMTP.host,
+    timeout: 15000,
+  });
+
+  socket.setEncoding('utf8');
+
+  try {
+    await new Promise((resolve, reject) => {
+      socket.once('secureConnect', resolve);
+      socket.once('error', reject);
+      socket.once('timeout', () => reject(new Error('SMTP connection timed out')));
+    });
+
+    await smtpRead(socket, '220');
+    await smtpCommand(socket, 'EHLO localhost', '250');
+    await smtpCommand(socket, 'AUTH LOGIN', '334');
+    await smtpCommand(socket, Buffer.from(QUERY_ALERT_SMTP.user).toString('base64'), '334');
+    await smtpCommand(socket, Buffer.from(QUERY_ALERT_SMTP.pass).toString('base64'), '235');
+    await smtpCommand(socket, `MAIL FROM:<${QUERY_ALERT_SMTP.from}>`, '250');
+    await smtpCommand(socket, `RCPT TO:<${emailAddress}>`, '250');
+    await smtpCommand(socket, 'DATA', '354');
+
+    const body = [
+      `From: ${QUERY_ALERT_SMTP.from}`,
+      `To: ${emailAddress}`,
+      'Subject: pgAdmin Query Finished',
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      'A pgAdmin query finished.',
+      queryRunTime ? `Execution time: ${queryRunTime}` : null,
+      '',
+      'Query:',
+      query || '[query text unavailable]',
+      '',
+      'Result:',
+      message || 'Query execution finished.',
+    ].filter((line) => line !== null).join('\r\n');
+
+    socket.write(`${dotStuffSmtpData(body)}\r\n.\r\n`);
+    await smtpRead(socket, '250');
+    await smtpCommand(socket, 'QUIT', '221');
+  } finally {
+    socket.end();
+  }
+}
 
 let docsURLSubStrings = ['www.enterprisedb.com', 'www.postgresql.org', 'www.pgadmin.org', 'help/help'];
 
@@ -504,6 +597,39 @@ ipcMain.on('focus', (e) => {
   if (callerWindow) {
     if (callerWindow.isMinimized()) callerWindow.restore();
     callerWindow.focus();
+  }
+});
+ipcMain.on('flash', (e, options = {}) => {
+  const {
+    flashWindow = true,
+    playSound = true,
+    sendEmail = false,
+    emailAddress = '',
+    message = '',
+    queryRunTime = null,
+    query = '',
+  } = options || {};
+  const callerWindow = BrowserWindow.fromWebContents(e.sender);
+  if (playSound && process.platform === 'win32') {
+    const sound = spawn('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '[System.Media.SystemSounds]::Exclamation.Play(); Start-Sleep -Milliseconds 500',
+    ], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    sound.unref();
+  }
+  if (flashWindow && callerWindow && !callerWindow.isFocused()) {
+    callerWindow.flashFrame(true);
+    callerWindow.once('focus', () => callerWindow.flashFrame(false));
+  }
+  if (sendEmail && emailAddress) {
+    sendQueryAlertEmail(emailAddress, message, queryRunTime, query).catch((err) => {
+      misc.writeServerLog(`[Query Alert Email]: ${err}`);
+    });
   }
 });
 ipcMain.on('reloadApp', reloadApp);

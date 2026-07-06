@@ -11,6 +11,7 @@ const { contextBridge, ipcRenderer } = require('electron/renderer');
 
 contextBridge.exposeInMainWorld('electronUI', {
   focus: () => ipcRenderer.send('focus'),
+  flash: (options) => ipcRenderer.send('flash', options),
   onMenuClick: (callback) => ipcRenderer.on('menu-click', (_event, details) => callback(details)),
   setMenus: (menus) => {
     ipcRenderer.send('setMenus', menus);

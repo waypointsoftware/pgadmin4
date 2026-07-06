@@ -36,8 +36,10 @@ ArchitecturesInstallIn64BitMode={#MyAppArchitecturesMode}
 AllowNoIcons=yes
 WizardImageFile=sidebar.bmp
 MinVersion={#MinimumWindowsVer}
+#ifdef pgAdminSigntool
 SignTool=pgAdminSigntool
 SignedUninstaller=yes
+#endif
 CloseApplications=yes
 
 [Languages]

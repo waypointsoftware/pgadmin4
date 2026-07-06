@@ -156,6 +156,10 @@ export class ResultSetUtils {
     this.qtPref = pref;
   }
 
+  setQueryToolCtx(queryToolCtx) {
+    this.queryToolCtx = queryToolCtx;
+  }
+
   setStartData(data) {
     this.startData = data;
   }
@@ -233,6 +237,7 @@ export class ResultSetUtils {
         }
         return true;
       } else {
+        this.setEndTime(new Date());
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.EXECUTION_END);
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.SET_MESSAGE, httpMessageData.data.result);
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.FOCUS_PANEL, PANELS.MESSAGES);
@@ -248,6 +253,7 @@ export class ResultSetUtils {
           query_source: this.historyQuerySource,
           is_pgadmin_query: false,
         });
+        this.notifyQueryFinished(flags, httpMessageData.data.result);
         if(!flags.external) {
           this.eventBus.fireEvent(QUERY_TOOL_EVENTS.HIGHLIGHT_ERROR, httpMessageData.data.result, flags.executeCursor);
         }
@@ -337,6 +343,39 @@ export class ResultSetUtils {
       },
       checkTransaction: true,
     });
+    this.notifyQueryFinished(flags, parseApiError(error, false));
+  }
+
+  notifyQueryFinished(flags, message) {
+    if (!flags.isQueryTool) {
+      return;
+    }
+
+    if (!this.queryToolCtx?.alerting_enabled) {
+      return;
+    }
+
+    if (document.visibilityState === 'visible') {
+      return;
+    }
+
+    const elapsedSeconds = this.endTime
+      ? moment(this.endTime).diff(this.startTime, 'seconds', true)
+      : 0;
+    const alertAfterSeconds = Number(this.qtPref?.alert_after_seconds ?? 30);
+    if (alertAfterSeconds > 0 && elapsedSeconds <= alertAfterSeconds) {
+      return;
+    }
+
+    window.electronUI?.flash?.({
+      flashWindow: this.qtPref?.alert_flash_window,
+      playSound: this.qtPref?.alert_play_sound,
+      sendEmail: this.qtPref?.alert_send_email,
+      emailAddress: this.qtPref?.alert_email_address,
+      message: message || gettext('Query execution finished.'),
+      queryRunTime: this.endTime ? this.queryRunTime() : null,
+      query: this.query,
+    });
   }
 
   async pollForResult(onResultsAvailable, onExplain, onPollError, explainObject, flags) {
@@ -350,6 +389,7 @@ export class ResultSetUtils {
       if (ResultSetUtils.isQueryFinished(httpMessage)) {
         this.setEndTime(new Date());
         msg = this.queryFinished(httpMessage, onResultsAvailable, onExplain);
+        this.notifyQueryFinished(flags, msg);
       } else if (ResultSetUtils.isQueryStillRunning(httpMessage)) {
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.SET_CONNECTION_STATUS, httpMessage.data.data.transaction_status);
         if(httpMessage.data.data.result) {
@@ -362,12 +402,14 @@ export class ResultSetUtils {
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.SET_MESSAGE, msg, true);
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.EXECUTION_END);
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.TASK_END, gettext('Connection Error'), this.endTime);
+        this.notifyQueryFinished(flags, msg);
       } else if (ResultSetUtils.isQueryCancelled(httpMessage)) {
         this.setEndTime(new Date());
         msg = httpMessage.data.data.result || gettext('Execution Cancelled!');
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.SET_MESSAGE, httpMessage.data.data.result || gettext('Execution Cancelled!'), true);
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.EXECUTION_END);
         this.eventBus.fireEvent(QUERY_TOOL_EVENTS.TASK_END, gettext('Execution Cancelled'), this.endTime);
+        this.notifyQueryFinished(flags, msg);
       }
       if(this.qtPref?.query_success_notification) {
         pgAdmin.Browser.notifier.success(msg);
@@ -889,6 +931,7 @@ export function ResultSet() {
 
   rsu.current.setEventBus(eventBus);
   rsu.current.setQtPref(queryToolCtx.preferences?.sqleditor);
+  rsu.current.setQueryToolCtx(queryToolCtx);
   // To use setLoaderText to the ResultSetUtils.
   rsu.current.setLoaderText = setLoaderText;
 

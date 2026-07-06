@@ -18,6 +18,8 @@ import HourglassEmptyRoundedIcon from '@mui/icons-material/HourglassEmptyRounded
 import QueryBuilderRoundedIcon from '@mui/icons-material/QueryBuilderRounded';
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded';
 import ReportProblemRoundedIcon from '@mui/icons-material/ReportProblemRounded';
+import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
+import NotificationsOffRoundedIcon from '@mui/icons-material/NotificationsOffRounded';
 import { PgMenu, PgMenuItem } from '../../../../../../static/js/components/Menu';
 import gettext from 'sources/gettext';
 import RotateLeftRoundedIcon from '@mui/icons-material/RotateLeftRounded';
@@ -81,6 +83,7 @@ export function ConnectionBar({connected, connecting, connectionStatus, connecti
   const connMenuRef = React.useRef();
   const [connDropdownOpen, setConnDropdownOpen] = React.useState(false);
   const queryToolCtx = React.useContext(QueryToolContext);
+  const alertingEnabled = queryToolCtx.alerting_enabled;
   const onConnItemClick = (e)=>{
     if(!e.value.is_selected) {
       onConnectionChange(e.value);
@@ -119,6 +122,13 @@ export function ConnectionBar({connected, connecting, connectionStatus, connecti
           </DefaultButton>
           <PgIconButton title={gettext('New query tool for current connection')} icon={<QueryToolIcon />}
             shortcut={queryToolCtx.preferences?.browser?.sub_menu_query_tool} onClick={onNewQueryToolClick}/>
+          <PgIconButton
+            title={alertingEnabled ? gettext('Disable alerting for this query tool') : gettext('Enable alerting for this query tool')}
+            icon={alertingEnabled ? <NotificationsActiveRoundedIcon /> : <NotificationsOffRoundedIcon />}
+            color={alertingEnabled ? 'primary' : 'default'}
+            disabled={!queryToolCtx.params.is_query_tool}
+            onClick={() => queryToolCtx.setAlertingEnabled(!alertingEnabled)}
+          />
         </PgButtonGroup>
         <PgButtonGroup size="small" variant="text" style={{marginLeft: 'auto'}}>
           <PgIconButton title={gettext('Reset layout')} icon={<RotateLeftRoundedIcon />} onClick={onResetLayout}/>
