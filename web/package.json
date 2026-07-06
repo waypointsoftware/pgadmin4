@@ -135,7 +135,7 @@
     "react-dnd": "^16.0.1",
     "react-dnd-html5-backend": "^16.0.1",
     "react-dom": "^19.2.5",
-    "react-draggable": "^4.5.0",
+    "react-draggable": "^4.7.0",
     "react-dropzone": "^15.0.0",
     "react-frame-component": "~5.2.6",
     "react-leaflet": "^4.2.1",
